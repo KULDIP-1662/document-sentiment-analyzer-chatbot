@@ -1,4 +1,20 @@
-/.env
-/__pycache__
-/chatbot_frontend.tldr
-/sentiment_model_training\src\__pycache__
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Environments
+.venv/
+venv/
+env/
+.env
+
+# Editor / IDE
+.vscode/
+.idea/
+*.tldr
+
+# OS
+.DS_Store
+Thumbs.db
