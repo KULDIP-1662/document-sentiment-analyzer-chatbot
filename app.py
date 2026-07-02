@@ -14,6 +14,10 @@ if "chat_history" not in st.session_state:
     st.session_state["chat_history"] = []
 if "sentiment_result" not in st.session_state:
     st.session_state["sentiment_result"] = None
+if "pdf_name" not in st.session_state:
+    st.session_state["pdf_name"] = None
+if "pdf_bytes" not in st.session_state:
+    st.session_state["pdf_bytes"] = None
 
 # Sidebar
 with st.sidebar:
@@ -22,11 +26,14 @@ with st.sidebar:
 
     if file_object is not None and not st.session_state["pdf_uploaded"]:
         with st.spinner("Uploading PDF to backend..."):
-            files = {"file": (file_object.name, file_object.read())}
+            pdf_bytes = file_object.getvalue()
+            files = {"file": (file_object.name, pdf_bytes)}
             response = requests.post(f"{config.BACKEND_URL}/process_pdf/", files=files)
             if response.status_code == 200:
                 st.success("PDF uploaded successfully!")
                 st.session_state["pdf_uploaded"] = True
+                st.session_state["pdf_name"] = file_object.name
+                st.session_state["pdf_bytes"] = pdf_bytes
             else:
                 st.error("Error uploading PDF. Please try again.")
 
@@ -52,9 +59,14 @@ if not st.session_state["pdf_uploaded"]:
     """)
 elif st.session_state["active_mode"] == "sentiment":
     st.subheader("Sentiment Analysis")
-    files = {"file": (file_object.name, file_object.read())}
-    sentiment_response = requests.post(f"{config.BACKEND_URL}/sentiment/", files=files)
-    st.session_state["sentiment_result"] = sentiment_response.text
+    pdf_bytes = st.session_state["pdf_bytes"]
+    pdf_name = st.session_state["pdf_name"]
+    if pdf_bytes is None or pdf_name is None:
+        st.error("Upload a PDF before running sentiment analysis.")
+    else:
+        files = {"file": (pdf_name, pdf_bytes)}
+        sentiment_response = requests.post(f"{config.BACKEND_URL}/sentiment/", files=files)
+        st.session_state["sentiment_result"] = sentiment_response.text
 
     if st.session_state["sentiment_result"]:
         st.write("Sentiment Result:", st.session_state["sentiment_result"])
