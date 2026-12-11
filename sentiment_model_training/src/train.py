@@ -3,10 +3,11 @@ import torch
 from torch.optim.lr_scheduler import MultiStepLR
 from tqdm import tqdm
 from sklearn.metrics import accuracy_score, f1_score, confusion_matrix
-from config import DEVICE, CHECKPOINT_DIR, FINE_TUNED_MODEL_PATH
-import dill
+import json
+from safetensors.torch import save_file
+from config import DEVICE, CHECKPOINT_DIR, OUTPUT_DIR, MODEL_NAME, MAX_LENGTH
 
-def train_model(model, train_loader, val_loader, epochs, optimizer, criterion, scheduler, resume=False, checkpoint_path=None):
+def train_model(model, train_loader, val_loader, epochs, optimizer, criterion, scheduler, labels, resume=False, checkpoint_path=None):
     start_epoch = 1
 
     if resume and checkpoint_path:
@@ -67,10 +68,21 @@ def train_model(model, train_loader, val_loader, epochs, optimizer, criterion, s
         print(f"Epoch {epoch} - Train Acc: {train_acc:.4f}, Val Acc: {val_acc:.4f}, F1: {macro_f1:.4f}")
         print(f"Confusion Matrix:\n{cm}")
 
-    torch.save(model, FINE_TUNED_MODEL_PATH, pickle_module=dill) 
+    save_head(model, labels)
         # if epoch % 3 == 0:
         #     torch.save({
         #         'epoch': epoch,
         #         'model_state_dict': model.state_dict(),
         #         'optimizer_state_dict': optimizer.state_dict(),
         #     }, os.path.join(CHECKPOINT_DIR, f'model_epoch_{epoch}.pth'))
+
+
+def save_head(model, labels):
+    """Save only the trained head. The encoder is frozen, so it is identical to the public MODEL_NAME weights."""
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    head = {k: v.detach().cpu().contiguous() for k, v in model.classifier.state_dict().items()}
+    save_file(head, str(OUTPUT_DIR / "head.safetensors"))
+    config = {"base_model": MODEL_NAME, "labels": labels, "hidden": 768,
+              "head_hidden": model.classifier[0].out_features, "max_length": MAX_LENGTH, "pooling": "cls"}
+    (OUTPUT_DIR / "config.json").write_text(json.dumps(config, indent=2))
+    print(f"Saved head and config to {OUTPUT_DIR}")

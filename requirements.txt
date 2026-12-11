@@ -1,4 +1,4 @@
-dill==0.4.0
+safetensors>=0.4
 fastapi==0.115.12
 langchain==0.3.23
 langchain_chroma==0.2.3

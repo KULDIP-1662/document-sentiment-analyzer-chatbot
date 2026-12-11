@@ -1,0 +1,14 @@
+{
+  "base_model": "answerdotai/ModernBERT-base",
+  "labels": [
+    "Aggressive",
+    "Fear",
+    "Happy",
+    "Neutral",
+    "Sad"
+  ],
+  "hidden": 768,
+  "head_hidden": 256,
+  "max_length": 1500,
+  "pooling": "cls"
+}

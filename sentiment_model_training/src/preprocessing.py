@@ -9,13 +9,12 @@ def clean_text(text):
     return text
 
 def preprocess_data(path):
-    # df = pd.read_csv(path, usecols=['text', 'new_label'])
-    df = pd.read_csv(path, usecols=['text', 'label'])
+    df = pd.read_csv(path, usecols=['text', 'new_label'])
     df.columns = ['text', 'label']
-    df.drop_duplicates(inplace=True)
     df.dropna(inplace=True)
-    df = df[:20] #delete
     df['text'] = df['text'].apply(clean_text)
+    df.drop_duplicates(inplace=True)
+    df.reset_index(drop=True, inplace=True)
     
     label_encoder = LabelEncoder()
     df['label'] = label_encoder.fit_transform(df['label'])

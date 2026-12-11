@@ -1,26 +1,23 @@
-from pypdf import PdfReader
+import io
+import sys
+from pathlib import Path
+
 from fastapi import UploadFile
-import tempfile
-from model_prediction import predict_sentiment
+from pypdf import PdfReader
 
-async def get_sentiment(file_object: UploadFile, sentiment_model, tokenizer):
+# The backend reuses the skill's classifier so both ship exactly the same model code.
+_SKILL_SCRIPTS = Path(__file__).resolve().parent.parent / "skill" / "document-emotion-classifier" / "scripts"
+sys.path.insert(0, str(_SKILL_SCRIPTS))
+from classify import EmotionClassifier  # noqa: E402
 
+
+def load_classifier(model_dir: Path) -> EmotionClassifier:
+    return EmotionClassifier(model_dir=Path(model_dir))
+
+
+async def get_sentiment(file_object: UploadFile, classifier: EmotionClassifier) -> dict:
+    """Returns {"label", "scores", "chunks", "tokens"} or {"error"}."""
     contents = await file_object.read()
-
-    with tempfile.NamedTemporaryFile(delete=False) as tmp_file:
-        tmp_file.write(contents)
-        tmp_file_path = tmp_file.name
-
-    reader = PdfReader(tmp_file_path)
-
-    content = ''
-    for page in reader.pages:
-        content += page.extract_text()
-
-    import os
-    if 'tmp_file_path' in locals() and os.path.exists(tmp_file_path):
-        os.remove(tmp_file_path)
-        
-    output = predict_sentiment(content, sentiment_model, tokenizer)
-
-    return output
+    reader = PdfReader(io.BytesIO(contents))
+    text = "\n".join(page.extract_text() or "" for page in reader.pages)
+    return classifier.classify(text)

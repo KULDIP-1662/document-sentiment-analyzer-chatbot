@@ -18,3 +18,9 @@ env/
 # OS
 .DS_Store
 Thumbs.db
+
+# Generated vector stores
+Chroma_db/
+
+# Built skill packages
+dist/
