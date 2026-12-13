@@ -43,8 +43,12 @@ class EmotionClassifier:
         self.labels = cfg["labels"]
         self.max_length = cfg["max_length"]
         self.device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
+        self.pooling = cfg.get("pooling", "cls")
         self.tokenizer = AutoTokenizer.from_pretrained(cfg["base_model"])
-        self.encoder = ModernBertModel.from_pretrained(cfg["base_model"]).to(self.device).eval()
+        self.encoder = ModernBertModel.from_pretrained(cfg["base_model"], reference_compile=False)
+        if "lora" in cfg:
+            self._apply_lora(model_dir / cfg["lora"]["file"], cfg["lora"]["alpha"] / cfg["lora"]["r"])
+        self.encoder.to(self.device).eval()
         self.head = nn.Sequential(
             nn.Linear(cfg["hidden"], cfg["head_hidden"]),
             nn.GELU(),
@@ -53,6 +57,21 @@ class EmotionClassifier:
         )
         self.head.load_state_dict(load_file(str(model_dir / "head.safetensors")))
         self.head.to(self.device).eval()
+
+    @torch.no_grad()
+    def _apply_lora(self, path: Path, scale: float) -> None:
+        """Merge LoRA deltas into the encoder: W += scale * B @ A. Avoids needing peft at inference."""
+        tensors = load_file(str(path))
+        modules = {k.rsplit(".", 1)[0] for k in tensors}
+        for name in modules:
+            weight = self.encoder.get_submodule(name).weight
+            weight += scale * (tensors[f"{name}.lora_B"] @ tensors[f"{name}.lora_A"]).to(weight.dtype)
+
+    def _pool(self, hidden: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+        if self.pooling == "mean":
+            m = mask.unsqueeze(-1).to(hidden.dtype)
+            return (hidden * m).sum(1) / m.sum(1).clamp(min=1)
+        return hidden[:, 0, :]
 
     def _chunks(self, text: str) -> list[list[int]]:
         """Split a long text into windows that fit the length the model was trained on."""
@@ -69,8 +88,8 @@ class EmotionClassifier:
             cls, sep = self.tokenizer.cls_token_id, self.tokenizer.sep_token_id
             batch = [[cls, *c, sep] for c in chunks[i:i + batch_size]]
             enc = self.tokenizer.pad({"input_ids": batch}, return_tensors="pt").to(self.device)
-            cls = self.encoder(**enc).last_hidden_state[:, 0, :]
-            out.append(torch.softmax(self.head(cls), dim=-1).cpu())
+            pooled = self._pool(self.encoder(**enc).last_hidden_state, enc["attention_mask"])
+            out.append(torch.softmax(self.head(pooled), dim=-1).cpu())
         return torch.cat(out)
 
     def predict_batch(self, texts: list[str], batch_size: int = 8) -> list[str]:
