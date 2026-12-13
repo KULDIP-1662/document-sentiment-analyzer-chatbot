@@ -1,31 +1,36 @@
 # Evaluation
 
-## Held-out test split
+Model v2: ModernBERT-base fine-tuned with LoRA adapters, mean pooling, trained on the original
+emotion dataset plus 1,275 formal document-style passages. None of the test sets below were used
+in training.
 
-1,485 texts held out from training (15% split of the 9,897-row training set, same seeds as training).
-
-| | Precision | Recall | F1 |
+| Test set | Texts | v1 (frozen encoder) | **v2 (this model)** |
 |---|---|---|---|
-| Aggressive | 0.719 | 0.875 | 0.790 |
-| Fear | 0.875 | 0.788 | 0.830 |
-| Happy | 0.868 | 0.785 | 0.824 |
-| Neutral | 0.834 | 0.804 | 0.819 |
-| Sad | 0.759 | 0.785 | 0.772 |
-| **Overall** | | | **accuracy 0.807, macro F1 0.807** |
+| Original held-out split (mostly social-media posts, human-written) | 1,485 | 80.7% | **86.4%** |
+| Formal document-style passages (letters, reports, reviews, notices) | 225 | 41.3% | **97.8%** |
+| Hand-written document passages, 5 per label | 25 | 15 / 25 | **25 / 25** |
 
-The training and test texts are mostly social-media posts and short passages, so this number reflects that kind of text.
+## Per label, v2
 
-## Document-style text
+| | Original split (correct) | Formal passages (correct) |
+|---|---|---|
+| Aggressive | 225 / 281 | 44 / 45 |
+| Fear | 279 / 321 | 43 / 45 |
+| Happy | 266 / 293 | 44 / 45 |
+| Neutral | 265 / 301 | 45 / 45 |
+| Sad | 248 / 289 | 44 / 45 |
 
-25 hand-written passages in a formal register (letters, reports, notices, complaints, diary entries), 5 per label. These are not from the training data.
+Macro F1: 0.864 on the original split, 0.978 on the formal passages.
 
-| True label | Correct |
-|---|---|
-| Neutral | 5 / 5 |
-| Happy | 4 / 5 |
-| Sad | 4 / 5 |
-| Aggressive | 2 / 5 (others went to Sad or Neutral) |
-| Fear | 0 / 5 (all went to Sad) |
-| **Total** | **15 / 25** |
+## How to read these numbers
 
-On formal documents the model reliably separates neutral, positive and negative text, but it often confuses the negative emotions with each other, especially fear with sadness. Treat Fear and Aggressive results on formal documents as "negative" rather than as the exact emotion, and look at the full score breakdown.
+- The original split is real human-written text and is the most reliable measure: **86.4%**.
+- The formal passages and the 25 hand-written passages were written with an AI model in a document
+  register. They show that v1's main weakness (formal text, especially fear, which v1 called sad)
+  is fixed, but real-world documents are messier and mix emotions, so expect accuracy on them to be
+  closer to the original-split figure than to 97.8%.
+- Known failures from spot checks: sarcastic praise is read as Happy, and very short neutral
+  messages ("Please call me when you get this.") can get a confident non-neutral label.
+- Long documents are scored in 512-token chunks whose probabilities are averaged by length. A
+  document that mixes emotions will show it in `scores` and in `--per-chunk` output rather than in
+  the single `label`.

@@ -9,6 +9,11 @@
   ],
   "hidden": 768,
   "head_hidden": 256,
-  "max_length": 1500,
-  "pooling": "cls"
+  "max_length": 512,
+  "pooling": "mean",
+  "lora": {
+    "file": "lora.safetensors",
+    "r": 16,
+    "alpha": 32
+  }
 }

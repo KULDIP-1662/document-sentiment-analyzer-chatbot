@@ -46,7 +46,7 @@ Output is one JSON line per input:
 
 - `label`: the dominant emotion of the whole input.
 - `scores`: percentage per label, summing to 100.
-- `chunks`: inputs longer than 1,500 tokens are split into chunks. Each chunk is scored, and the document score is the average weighted by chunk length.
+- `chunks`: inputs longer than 512 tokens (roughly 350–400 words) are split into chunks. Each chunk is scored, and the document score is the average weighted by chunk length.
 - `per_chunk` (with `--per-chunk`): label and confidence for each chunk, in document order. Use it to point the user to the emotional parts of a long document.
 - On failure the line has an `error` field instead (file not found, unreadable PDF, or no extractable text). Exit code is 1 if any input failed.
 
@@ -60,13 +60,17 @@ Output is one JSON line per input:
 ## Limits
 
 - English only. The model was trained on English text.
-- Only these five labels. It does not detect sarcasm, and it does not separate anger from disgust or joy from love.
+- Only these five labels. It does not detect sarcasm (sarcastic praise usually comes out as Happy), and it does not separate anger from disgust or joy from love.
+- Very short inputs (under about 15 words, such as a one-line message) are unreliable, and the model can still report a high score on them. Say so instead of trusting the label.
+- High scores are not proof. The model is often over 90% confident even when it is wrong, so for anything important, read the text as well.
 - Text is lower-cased and punctuation is removed before scoring, as in training, so emoji and punctuation do not count.
 - It labels the emotion of the writing, not the facts. A calm report about a sad event can come out Neutral.
-- Accuracy is 80.7% on held-out test data, which is mostly social-media posts and short passages. On formal documents the model reliably tells neutral, positive and negative text apart, but it often mixes up the negative emotions: fear is usually reported as Sad. For a negative result on a formal document, report it as "negative (most likely X)" and show the scores. Details are in `model/EVALUATION.md`.
+- Accuracy: 86.4% on held-out human-written text, and 97.8% on held-out formal document passages. Real documents that mix emotions will score lower, so show the full `scores` when the top label is below about 60%. Details are in `model/EVALUATION.md`.
 
 ## Files
 
 - `scripts/classify.py`: the command-line classifier. It can also be imported (`EmotionClassifier().classify(text)`).
-- `model/head.safetensors`: the trained classification head (about 0.8 MB). The ModernBERT encoder was frozen during training, so the public base weights plus this head reproduce the trained model exactly.
-- `model/config.json`: base model name, label order and maximum chunk length.
+- `model/lora.safetensors`: the fine-tuning (LoRA) weights for the ModernBERT encoder, about 13 MB. They are merged into the public base model when the script loads, so no extra library is needed.
+- `model/head.safetensors`: the trained classification head (about 0.8 MB).
+- `model/config.json`: base model name, label order, chunk length and LoRA settings.
+- `model/EVALUATION.md`: test results.

@@ -1,7 +1,8 @@
 """Classify the dominant emotion of a document (PDF, TXT or MD) or of raw text.
 
 Labels: Aggressive, Fear, Happy, Neutral, Sad.
-Model:  frozen answerdotai/ModernBERT-base encoder + a small trained head (model/head.safetensors).
+Model:  answerdotai/ModernBERT-base (downloaded from Hugging Face) + the small trained files in model/:
+        head.safetensors, optional lora.safetensors (merged into the encoder at load), config.json.
 
 Usage:
     python classify.py report.pdf notes.txt
