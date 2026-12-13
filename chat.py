@@ -59,7 +59,7 @@ class ChatbotLogic:
             return response['answer']
         except Exception as e:
             print("Error during query: ", e)
-            return {"answer": "Something went wrong while processing your message."}
+            return "Something went wrong while processing your message."
 
 # if __name__ == "__main__":
 

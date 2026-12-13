@@ -23,7 +23,7 @@ with st.sidebar:
     if file_object is not None and not st.session_state["pdf_uploaded"]:
         with st.spinner("Uploading PDF to backend..."):
             files = {"file": (file_object.name, file_object.read())}
-            response = requests.post(f"{config.BACKEND_URL}/process_pdf/", files=files)
+            response = requests.post(f"{config.BACKEND_URL}/process_pdf", files=files)
             if response.status_code == 200:
                 st.success("PDF uploaded successfully!")
                 st.session_state["pdf_uploaded"] = True
@@ -52,16 +52,24 @@ if not st.session_state["pdf_uploaded"]:
     """)
 elif st.session_state["active_mode"] == "sentiment":
     st.subheader("Sentiment Analysis")
-    files = {"file": (file_object.name, file_object.read())}
-    sentiment_response = requests.post(f"{config.BACKEND_URL}/sentiment/", files=files)
-    st.session_state["sentiment_result"] = sentiment_response.text
+    if st.session_state["sentiment_result"] is None:  # call the backend once, not on every rerun
+        with st.spinner("Analysing emotion..."):
+            files = {"file": (file_object.name, file_object.getvalue())}
+            sentiment_response = requests.post(f"{config.BACKEND_URL}/sentiment/", files=files)
+        if sentiment_response.ok:
+            st.session_state["sentiment_result"] = sentiment_response.json()
+        else:
+            st.error(f"Sentiment failed: {sentiment_response.json().get('detail', sentiment_response.text)}")
 
-    if st.session_state["sentiment_result"]:
-        st.write("Sentiment Result:", st.session_state["sentiment_result"])
-        if st.button("❌ Close Sentiment"):
-            st.session_state["active_mode"] = None
-            st.session_state["sentiment_result"] = None
-            st.rerun()
+    result = st.session_state["sentiment_result"]
+    if result:
+        st.metric("Dominant emotion", result["label"])
+        st.bar_chart(result["scores"])
+        st.caption(f"Scored over {result['chunks']} chunk(s), {result['tokens']} tokens.")
+    if st.button("❌ Close Sentiment"):
+        st.session_state["active_mode"] = None
+        st.session_state["sentiment_result"] = None
+        st.rerun()
 
 elif st.session_state["active_mode"] == "chatbot":
     st.subheader("Chat with the PDF")

@@ -1,0 +1,4 @@
+torch>=2.2
+transformers>=4.48  # first release with ModernBERT
+safetensors>=0.4
+pypdf>=4.0

@@ -6,14 +6,9 @@ from chat import ChatbotLogic
 from pdf_processing import load_pdf
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_huggingface import HuggingFaceEmbeddings
-from fastapi import FastAPI, File, UploadFile
 import config
-import torch
-import dill
-import torch.nn.functional as F
-from transformers import AutoTokenizer
 
-from sentiment.text_extraction import get_sentiment
+from sentiment.text_extraction import get_sentiment, load_classifier
 
 app = FastAPI()
 
@@ -28,8 +23,7 @@ app.add_middleware(
 app.state.retriever = None
 embedding_model = HuggingFaceEmbeddings(model_name=config.EMBEDDING_MODEL)
 llm = ChatGoogleGenerativeAI(model=config.GENERATION_MODEL, temperature=0.8)
-sentiment_model = torch.load(config.FINE_TUNED_MODEL, pickle_module=dill,map_location=torch.device('cpu'))
-tokenizer = AutoTokenizer.from_pretrained(config.EMBEDDING_MODEL)
+sentiment_classifier = load_classifier(config.SENTIMENT_MODEL_DIR)
  
 class ChatRequest(BaseModel):
     message: str
@@ -66,9 +60,10 @@ async def chat(request: ChatRequest):
 @app.post("/sentiment/")
 async def sentiment(file: UploadFile = File(...)):
 
-    pdf_sentiment  = await get_sentiment(file, sentiment_model, tokenizer)
-    # print(pdf_sentiment)
-    return pdf_sentiment
+    result = await get_sentiment(file, sentiment_classifier)
+    if "error" in result:
+        raise HTTPException(status_code=422, detail=result["error"])
+    return result
 
 if __name__ == "__main__":
     import uvicorn

@@ -21,7 +21,7 @@
 
 | Mode | What you get | How it works |
 |---|---|---|
-| **Sentiment Analysis** | Classifies the PDF's overall emotion as **Happy · Sad · Fear · Anger · Love** | Fine-tuned **ModernBERT** with a custom PyTorch classification head |
+| **Sentiment Analysis** | Classifies the PDF's overall emotion as **Aggressive · Fear · Happy · Neutral · Sad**, with a score per label | Fine-tuned **ModernBERT** with a custom PyTorch classification head |
 | **Document Chat** | Answers questions grounded in the uploaded PDF, with conversation history | **LangChain RAG** — HuggingFace embeddings → vector retriever → **Gemini** LLM |
 
 ---
@@ -53,7 +53,7 @@
 │   • Fine-tuned on LLM-extended │      │   • In-memory vector retriever    │
 │     dataset (Groq-generated    │      │   • LangChain ChatbotLogic        │
 │     long-form samples)         │      │   • Gemini for generation         │
-│   • dill-serialized model      │      │   • Chat history preserved        │
+│   • safetensors head weights   │      │   • Chat history preserved        │
 └────────────────────────────────┘      └───────────────────────────────────┘
 ```
 
@@ -67,14 +67,14 @@
 ├── api.py                                # FastAPI backend (sentiment + chat endpoints)
 ├── chat.py                               # ChatbotLogic — LangChain RAG orchestration
 ├── pdf_processing.py                     # PDF loader, chunking, embedding, retriever build
-├── model_prediction.py                   # Sentiment model inference helpers
 ├── PromptTemplate.py                     # Prompt design for the RAG chain
 ├── config.py                             # Model names, endpoints, env config
 ├── requirements.txt
 │
+├── skill/document-emotion-classifier/    # Agent skill: SKILL.md, classify.py, trained head
+│
 ├── sentiment/
-│   ├── model_loading.py                  # Loads the fine-tuned ModernBERT artifact
-│   ├── text_extraction.py                # Tokenization + sentiment inference
+│   ├── text_extraction.py                # PDF text extraction → skill classifier
 │   └── senti.ipynb                       # Inference experimentation notebook
 │
 └── sentiment_model_training/             # Full training pipeline (reproducible)
@@ -104,7 +104,7 @@
 | **RAG** | LangChain — retrievers, prompt templates, chat history |
 | **Training** | PyTorch, HuggingFace Transformers, custom Dataset class |
 | **Data Augmentation** | Groq LLM (long-form sample generation for low-resource emotions) |
-| **Serialization** | `dill` (full model + custom layers) |
+| **Serialization** | `safetensors` (trained head only; the frozen encoder is the public ModernBERT-base) |
 
 ---
 
@@ -116,11 +116,11 @@ pip install -r requirements.txt
 ```
 
 ### 2. Configure environment
-Set your API keys (Gemini, Groq) in `config.py` or your environment.
+Create a `.env` file in the repo root with `GOOGLE_API_KEY=...` (used by Gemini). The first run downloads ModernBERT-base and the embedding model from Hugging Face.
 
 ### 3. Start the backend
 ```bash
-uvicorn api:app --reload --port 8000
+python api.py          # serves on http://127.0.0.1:7000, the address app.py expects
 ```
 
 ### 4. Start the frontend

@@ -30,5 +30,6 @@ optimizer = torch.optim.AdamW(model.parameters(), lr=0.005)
 scheduler = torch.optim.lr_scheduler.MultiStepLR(optimizer, milestones=[5, 10, 15], gamma=0.1)
 criterion = torch.nn.CrossEntropyLoss()
 
-train_model(model, train_loader, val_loader, EPOCHS, optimizer, criterion, scheduler)
+labels = [c.capitalize() for c in label_encoder.classes_]
+train_model(model, train_loader, val_loader, EPOCHS, optimizer, criterion, scheduler, labels)
 evaluate_model(model, test_loader, DEVICE)
